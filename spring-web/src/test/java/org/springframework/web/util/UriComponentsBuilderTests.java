@@ -252,6 +252,41 @@ class UriComponentsBuilderTests {
 				UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
 	}
 
+	@Test  // CVE-2024-22259
+	void fromUriStringUnterminatedIPv6Host() {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("http://user@[1abc:2abc:3abc::5ABC:6abc/resource"));
+	}
+
+	@Test  // CVE-2024-22243
+	void fromUriStringWithUserInfoContainingOpenBracket() {
+		UriComponents result = UriComponentsBuilder.fromUriString("https://example.com[@evil.com/path").build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getUserInfo()).isEqualTo("example.com[");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+		assertThat(result.getPath()).isEqualTo("/path");
+	}
+
+	@Test  // CVE-2024-22259
+	void fromUriStringWithUserInfoContainingAt() {
+		UriComponents result = UriComponentsBuilder.fromUriString("https://user@example.com@evil.com/path").build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getUserInfo()).isEqualTo("user@example.com");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+		assertThat(result.getPath()).isEqualTo("/path");
+
+		result = UriComponentsBuilder.fromUriString("https://user@example.com[@evil.com:8080/path?q=1").build();
+		assertThat(result.getUserInfo()).isEqualTo("user@example.com[");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(8080);
+		assertThat(result.getPath()).isEqualTo("/path");
+		assertThat(result.getQuery()).isEqualTo("q=1");
+	}
+
 	@Test  // SPR-11970
 	void fromUriStringNoPathWithReservedCharInQuery() {
 		UriComponents result = UriComponentsBuilder.fromUriString("https://example.com?foo=bar@baz").build();
@@ -279,6 +314,50 @@ class UriComponentsBuilderTests {
 	void fromHttpUrlInvalidIPv6Host() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromHttpUrl("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
+	}
+
+	@Test  // CVE-2024-22259
+	void fromHttpUrlUnterminatedIPv6Host() {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("http://[1abc:2abc:3abc::5ABC:6abc"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("http://user@[1abc:2abc:3abc::5ABC:6abc/resource"));
+	}
+
+	@Test  // CVE-2024-22243
+	void fromHttpUrlWithUserInfoContainingOpenBracket() {
+		UriComponents result = UriComponentsBuilder.fromHttpUrl("https://example.com[@evil.com").build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getUserInfo()).isEqualTo("example.com[");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+		assertThat(result.getPath()).isNullOrEmpty();
+	}
+
+	@Test  // CVE-2024-22259
+	void fromHttpUrlWithUserInfoContainingAt() {
+		UriComponents result = UriComponentsBuilder.fromHttpUrl("http://user@example.com@evil.com:8080/path").build();
+		assertThat(result.getScheme()).isEqualTo("http");
+		assertThat(result.getUserInfo()).isEqualTo("user@example.com");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(8080);
+		assertThat(result.getPath()).isEqualTo("/path");
+	}
+
+	@Test  // CVE-2024-22259
+	void fromOriginHeaderUnterminatedIPv6Host() {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromOriginHeader("http://[1abc:2abc:3abc::5ABC:6abc"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromOriginHeader("http://[1abc:2abc:3abc::5ABC:6abc:8080"));
+	}
+
+	@Test  // CVE-2024-22259
+	void fromOriginHeaderWithUserInfoContainingAt() {
+		UriComponents result = UriComponentsBuilder.fromOriginHeader("https://user@example.com@evil.com").build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getHost()).isEqualTo("evil.com");
+		assertThat(result.getPort()).isEqualTo(-1);
 	}
 
 	@Test
